@@ -36,8 +36,8 @@ const uint PIN_ARM                = 18;
 const uint PIN_VBAT               = 26;        // ADC0
 
 #define I2C_PORT i2c0
-#define I2C_SDA 8
-#define I2C_SCL 9
+#define I2C_SDA 12
+#define I2C_SCL 13
 const uint8_t PCA9685_ADDR = 0x40;  // face servos
 
 int writei2c(uint8_t device_addr, uint8_t *src, size_t len, bool nostop);
