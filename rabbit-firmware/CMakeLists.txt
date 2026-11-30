@@ -89,3 +89,11 @@ target_include_directories(rabbit-imu-servo PRIVATE ${CMAKE_CURRENT_LIST_DIR}/in
 target_link_libraries(rabbit-imu-servo pico_stdlib hardware_i2c hardware_pwm)
 pico_add_extra_outputs(rabbit-imu-servo)
 
+add_executable(rabbit-servo-test src/servo_test.cpp src/drivers/servo.cpp)
+pico_set_program_name(rabbit-servo-test "rabbit-servo-test")
+pico_enable_stdio_uart(rabbit-servo-test 0)
+pico_enable_stdio_usb(rabbit-servo-test 1)
+target_include_directories(rabbit-servo-test PRIVATE ${CMAKE_CURRENT_LIST_DIR}/include)
+target_link_libraries(rabbit-servo-test pico_stdlib hardware_pwm)
+pico_add_extra_outputs(rabbit-servo-test)
+

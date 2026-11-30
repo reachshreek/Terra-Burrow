@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('rabbit-firmware', 'rabbit-imu-test', 'rabbit-imu-servo', 'rabbit-calibrate')]
+    [ValidateSet('rabbit-firmware', 'rabbit-imu-test', 'rabbit-imu-servo', 'rabbit-servo-test', 'rabbit-calibrate')]
     [string]$Target,
     [switch]$SkipBuild
 )
