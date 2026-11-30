@@ -4,11 +4,57 @@
 #include "drivers/imu.hpp"
 #include "drivers/servo.hpp"
 #include "estimator.hpp"
+#include "drivers/winder.hpp"
 #include <hardware/i2c.h>
 #include <pico/time.h>
 
 int main() {
     stdio_init_all();
+
+    // ---- Winder + spring test (leg 0): nothing moves until you press "w"; any key while winding = limp ----
+    // Runs before the I2C setup and never returns, so GP8 stays a servo pin.
+    {
+        const uint W_PIN = 8, SW_PIN = PIN_LATCH_SW[0];  // shortcut: winder signal temporarily on GP8 (I2C SDA), back to PIN_WINDER[0] (GP12) when the IMU is reconnected
+        const uint32_t TIMEOUT_MS = 3000;  // stall guard: gives up (limp) if the latch doesn't close in time
+        int dir = -1;  // starts reversed; r flips it
+        float speed = 0.4f;
+        Winder w(W_PIN, SW_PIN, dir, speed, TIMEOUT_MS);
+        w.init();  // limp
+
+        while (!stdio_usb_connected()) sleep_ms(100);
+        printf("\nwinder test: GP%d, latch switch GP%d\n", W_PIN, SW_PIN);
+        printf("  w = wind   any key while winding = STOP (limp)\n");
+        printf("  r = flip direction   1-9 = speed 0.1-0.9   (only while stopped)\n");
+
+        const char *names[] = {"idle", "WINDING", "paying out", "LATCHED", "FAULT (timeout or latch let go)"};
+        Winder::State last = w.state();
+        bool last_sw = w.latchClosed();
+        uint32_t t = 0;
+        while (true) {
+            w.update();
+            int c = getchar_timeout_us(0);
+
+            if (c != PICO_ERROR_TIMEOUT) {
+                if (w.state() == Winder::State::Winding || w.state() == Winder::State::PayingOut) {
+                    w.release();
+                    printf("STOPPED by key\n");
+                } else if (c == 'w') {
+                    if (w.latchClosed()) printf("latch switch already closed, not winding\n");
+                    else { printf("winding: dir %+d speed %.1f\n", dir, speed); w.wind(); }
+                } else if (c == 'r' || (c >= '1' && c <= '9')) {
+                    if (c == 'r') dir = -dir; else speed = (c - '0') / 10.0f;
+                    w = Winder(W_PIN, SW_PIN, dir, speed, TIMEOUT_MS);
+                    w.init();
+                    printf("dir %+d speed %.1f\n", dir, speed);
+                }
+            }
+
+            if (w.state() != last) { last = w.state(); printf("state: %s\n", names[(int)last]); }
+            if (w.latchClosed() != last_sw) { last_sw = w.latchClosed(); printf("latch switch: %s\n", last_sw ? "CLOSED" : "open"); }
+            if (w.state() == Winder::State::Winding && ++t % 50 == 0) printf("  winding...\n");
+            sleep_ms(5);
+        }
+    }
 
     i2c_init(I2C_PORT, 100 * 1000);
     gpio_set_function(I2C_SDA, GPIO_FUNC_I2C);
@@ -39,6 +85,9 @@ int main() {
     imu.calibrate();
     printf("IMU calibration done\n");
 
+    Servo tilt(8);  // servo on GP8
+    tilt.init();
+
     AttitudeEstimator att;
     float a0[3];
     for (int i = 0; i < 3; i++) a0[i] = imu.accel_raw[i] * 0.000488f * 9.80665f;  // last sample from calibrate()
@@ -55,6 +104,8 @@ int main() {
         }
         
         att.update(gyro_r, accel_ms2, 0.005f);
+        float us = 1500 + att.roll() * 57.2958f * (1000.0f / 90.0f);  // ±90° roll -> 500..2500 µs
+        tilt.setPulse((uint16_t)(us < 500 ? 500 : us > 2500 ? 2500 : us));  // clamp before the cast: roll goes to ±180°
 
         next = delayed_by_ms(next, 5);
         sleep_until(next);

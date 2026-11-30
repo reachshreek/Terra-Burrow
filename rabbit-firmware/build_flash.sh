@@ -1,1 +1,1 @@
-ninja -C build && ~/.pico-sdk/picotool/2.3.1/picotool/picotool load -f -x build/rabbit-firmware.uf2 && until [ -e /dev/tty.usbmodem1101 ]; do sleep 0.2; done && screen /dev/tty.usbmodem1101 115200
+ninja -C build && ~/.pico-sdk/picotool/2.3.1/picotool/picotool load -f -x build/rabbit-firmware.uf2 && until ls /dev/tty.usbmodem* >/dev/null 2>&1; do sleep 0.2; done && screen /dev/tty.usbmodem* 115200
