@@ -16,13 +16,13 @@
 // So every sear gets a slice to itself; its partner pin is only ever a switch input.
 // Winders never reset counters, so they share slices with each other.
 //
-//   slice 0  GP0  GP1    free (UART0 debug)     | GP16 GP17  foot switches
+//   slice 0  GP0  GP1    free (UART0 debug)     | GP16 winder RL, GP17 foot RR
 //   slice 1  GP2  GP3    sear RL, latch sw RL   | GP18 GP19  arm switch, free
 //   slice 2  GP4  GP5    sear RR, latch sw RR   | GP20 GP21  free
-//   slice 3  GP6  GP7    sear FL, latch sw FL   | GP22       free
-//   slice 4  GP8  GP9    I2C0 SDA/SCL (IMU at 0x6A, PCA9685 at 0x40)
+//   slice 3  GP6  GP7    sear FL, latch sw FL   | GP22       foot RL
+//   slice 4  GP8  GP9    winder RR, free
 //   slice 5  GP10 GP11   sear FR, latch sw FR
-//   slice 6  GP12 GP13   winder RL, winder RR
+//   slice 6  GP12 GP13   I2C0 SDA/SCL (IMU, PCA9685 at 0x40)
 //   slice 7  GP14 GP15   winder FL, winder FR
 //   GP26 (ADC0)  battery voltage divider       GP27, GP28 (ADC1-2) free
 
@@ -30,8 +30,8 @@ enum Leg { REAR_LEFT, REAR_RIGHT, FRONT_LEFT, FRONT_RIGHT, NUM_LEGS };
 
 const uint PIN_SEAR[NUM_LEGS]     = {2, 4, 6, 10};
 const uint PIN_LATCH_SW[NUM_LEGS] = {3, 5, 7, 11};
-const uint PIN_WINDER[NUM_LEGS]   = {12, 13, 14, 15};
-const uint PIN_FOOT[2]            = {16, 17};  // rear left, rear right
+const uint PIN_WINDER[NUM_LEGS]   = {16, 8, 14, 15};
+const uint PIN_FOOT[2]            = {22, 17};  // rear left, rear right
 const uint PIN_ARM                = 18;
 const uint PIN_VBAT               = 26;        // ADC0
 

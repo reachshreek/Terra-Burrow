@@ -72,3 +72,20 @@ target_include_directories(rabbit-calibrate PRIVATE ${CMAKE_CURRENT_LIST_DIR}/in
 target_link_libraries(rabbit-calibrate pico_stdlib hardware_i2c hardware_pwm)
 pico_add_extra_outputs(rabbit-calibrate)
 
+# Independent USB IMU diagnostic on GP12/GP13; no motor outputs.
+add_executable(rabbit-imu-test src/imu_test.cpp)
+pico_set_program_name(rabbit-imu-test "rabbit-imu-test")
+pico_enable_stdio_uart(rabbit-imu-test 0)
+pico_enable_stdio_usb(rabbit-imu-test 1)
+target_link_libraries(rabbit-imu-test pico_stdlib hardware_i2c)
+target_include_directories(rabbit-imu-test PRIVATE ${CMAKE_CURRENT_LIST_DIR}/include)
+pico_add_extra_outputs(rabbit-imu-test)
+
+add_executable(rabbit-imu-servo src/imu_servo.cpp src/drivers/servo.cpp)
+pico_set_program_name(rabbit-imu-servo "rabbit-imu-servo")
+pico_enable_stdio_uart(rabbit-imu-servo 0)
+pico_enable_stdio_usb(rabbit-imu-servo 1)
+target_include_directories(rabbit-imu-servo PRIVATE ${CMAKE_CURRENT_LIST_DIR}/include)
+target_link_libraries(rabbit-imu-servo pico_stdlib hardware_i2c hardware_pwm)
+pico_add_extra_outputs(rabbit-imu-servo)
+

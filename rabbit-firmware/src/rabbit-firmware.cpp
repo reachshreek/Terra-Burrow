@@ -41,7 +41,7 @@ int main() {
     imu.calibrate();
     printf("IMU calibration done\n");
 
-    Servo tilt(8);  // servo on GP8 (IMU is on GP12/13 now)
+    Servo tilt(PIN_WINDER[0]);  // servo on GP16; IMU on GP12/GP13
     tilt.init();
 
     AttitudeEstimator att;
@@ -119,7 +119,7 @@ int main() {
     }
 
     // TD-8135MG winder bring-up: each winder in turn spins slow forward, stops, slow reverse, goes limp.
-    Servo winders[1] = {Servo(8)};  // shortcut: temporary single servo on GP8 (I2C SDA pin), switch back to PIN_WINDER after the test
+    Servo winders[1] = {Servo(PIN_WINDER[0])};  // single-servo test on GP16
     for (auto &w : winders) { w.init(); w.off(); }
 
     while (!stdio_usb_connected()) sleep_ms(100);
@@ -127,7 +127,7 @@ int main() {
 
     while (true) {
         for (int i = 0; i < 1; i++) {
-            printf("winder %d (GP8): forward\n", i);
+            printf("winder %d (GP%u): forward\n", i, PIN_WINDER[0]);
             winders[i].setSpeed(SPEED);
             sleep_ms(1000);
             printf("winder %d: stop (if it creeps, neutral_us needs trimming)\n", i);
