@@ -11,6 +11,11 @@ constexpr float RESUME_DEG = 7.0f;
 constexpr float PAUSE_DEG = 10.0f;
 constexpr float DEG_TO_RAD = 0.0174532925f;
 
+// Ears: continuous servos on GP8 (left) / GP9 (right), same wiggle as the main firmware's ear test.
+constexpr uint EAR_PIN[2] = {8, 9};
+constexpr int EAR_STRENGTH_US = 60;  // speed: distance from 1500 us (stop)
+constexpr uint64_t EAR_PUSH_MS = 100, EAR_REST_MS = 300;
+
 struct Gravity {
     float x = 0, y = 0, z = 0;
 
@@ -84,6 +89,8 @@ int main() {
     stdio_init_all();
     Servo servo(SERVO_PIN, 500, 2500, NEUTRAL_US);
     servo.init();
+    Servo ears[2] = {Servo(EAR_PIN[0]), Servo(EAR_PIN[1])};
+    for (auto &e : ears) { e.init(); e.off(); }  // limp until the loop starts wiggling
 
     i2c_init(i2c0, 100'000);
     gpio_set_function(SDA, GPIO_FUNC_I2C);
@@ -141,6 +148,16 @@ int main() {
                     printf("GP16 running: IMU level.\n");
                 }
             }
+        }
+
+        // Ear wiggle, from the clock so it doesn't block the IMU: push one way, rest, push back, rest.
+        const uint64_t step_ms = EAR_PUSH_MS + EAR_REST_MS, t = now / 1000 % (2 * step_ms);
+        const int dir = t < step_ms ? 1 : -1;
+        if (t % step_ms < EAR_PUSH_MS) {
+            ears[0].setPulse(1500 + dir * EAR_STRENGTH_US);
+            ears[1].setPulse(1500 - dir * EAR_STRENGTH_US);  // right: opposite way
+        } else {
+            for (auto &e : ears) e.off();
         }
         sleep_ms(5);
     }
