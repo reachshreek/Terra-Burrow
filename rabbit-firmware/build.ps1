@@ -10,8 +10,9 @@ if (!(Test-Path $cmake) -or !(Test-Path $ninja)) {
 }
 & $cmake -S $PSScriptRoot -B "$PSScriptRoot/build" -G Ninja "-DCMAKE_MAKE_PROGRAM=$ninja" -DPICO_BOARD=pico -DCMAKE_BUILD_TYPE=Release
 if ($LASTEXITCODE -ne 0) { throw 'Firmware configuration failed.' }
-& $cmake --build "$PSScriptRoot/build" --target rabbit-firmware rabbit-calibrate rabbit-imu-test rabbit-imu-servo rabbit-servo-test --parallel 4
+& $cmake --build "$PSScriptRoot/build" --target rabbit-firmware rabbit-calibrate rabbit-imu-test rabbit-imu-servo rabbit-servo-test rabbit-ear-test rabbit-imu-level-test --parallel 4
 if ($LASTEXITCODE -ne 0) { throw 'Firmware build failed.' }
 Write-Output "Firmware ready: $PSScriptRoot/build/rabbit-firmware.uf2"
 Write-Output "IMU test ready: $PSScriptRoot/build/rabbit-imu-test.uf2"
 Write-Output "IMU servo ready: $PSScriptRoot/build/rabbit-imu-servo.uf2"
+Write-Output "IMU level test ready: $PSScriptRoot/build/rabbit-imu-level-test.uf2"
