@@ -51,6 +51,35 @@ rear legs (an ST3025 winds a spring through a cord, a ratchet pawl holds it, an 
 servo-driven front legs on RC shocks, power down a tether. Earlier designs (direct-drive rear legs, spring
 assist, passive front legs, battery) and the scripts that only they used were removed; they're in git history.
 
+**`piston_hop.py`: the piston-leg redesign (CAD 11-29), hopping in place.** Each leg is a rack on a rod pointing
+straight down; the TD-8135MG winds it in through three gears against the spring until a latch catches the notch,
+and all four sears trip together. Standalone (not on the hinge-leg controller stack): the sequencer only reads the
+IMU (free fall, touchdown spike, steady 1 g) and the latch state. Legs are centered on the COM: the old hip and
+shoulder spots sit 2.3 cm ahead of it, and four equal pushes there pitch the body 23° by the apex.
+
+Flat feet matter most: the CAD's 50 x 20 mm foot blocks (now the default) against 12 mm balls, 8 cm stroke,
+legs 15 x 12 cm apart: 24/24 upright against 6/24. Front-to-back spacing next: 9 cm apart falls about half the
+time at any stroke, 15 cm holds 24/24 up to 8 cm of stroke (52 cm hops; `--spacing 0.15 --stroke 0.08 --trim`).
+Side-to-side 9 cm is enough (6 cm: 11/24).
+
+The older runs below used 12 mm ball feet and legs 15 x 12 cm apart
+(24 randomized robots x 5 hops, ±10% springs, ±1 cm COM, MG90D trip-time spread, 10 cm stroke):
+
+| Spring per leg | Rise | Finished upright | With Pico-timer sear trim |
+|---|---|---|---|
+| 600 N/m | 47 cm | 6/24 | 6/24 |
+| 1000 N/m (M140 estimate), 10 cm | 81 cm | — | 1/24 |
+| 1000 N/m, 6 cm | 29 cm | — | 22/24 |
+| 1000 N/m, 5 cm | 21 cm | — | 24/24 |
+| 400 N/m | 30 cm | — | 14/24 |
+| 300 N/m | 23 cm | 16/24 | 20/24 |
+| 200 N/m | 15 cm | 22/24 | 23/24 |
+
+The legs need to be caught on landing: free spring legs bounce like a pogo stick and tip over every time
+(`--free-legs`). The default re-arms the latch pawl onto the rack teeth in free fall, so a leg can be pushed
+in but not spring back out. Placeholders, measure these: stroke (10 cm, read off the CAD screenshot), spring rate,
+leg spacing (±7.5 x ±6 cm), rack + foot mass (40 g), gearing (1.5:1 onto a 20 mm pinion).
+
 ## Files
 
 | File | What it does |
@@ -67,6 +96,7 @@ assist, passive front legs, battery) and the scripts that only they used were re
 | `sweep.py` | Hop map: every command × randomized uncertainty → `results/hop_map_<design>.{csv,png}` (characterization only; the controller doesn't use it). Also `make_uncertain_bunny`, the randomized robot every script uses. |
 | `bound_map.py` | Bound map: randomized robots bound with a random command every hop; each hop measured launch to next launch → `results/bound_map_<design>.csv`. The steered-bounding model is fit from it. `--spring` for stiffer springs. |
 | `watch.py` | Watch it: live 3D window (`--live`, with live graphs of pitch, height, heading and speed plus a stats panel from `live_plots.py`; `--no-plots` to hide) or GIF, single hop / one at a time / bounding, any spring. `--no-controller` for the "before"; `--preset before_after` for both side by side. `--no-hud` hides graphs, stats and viewer panels; `--garden` dresses the scene as a mystical garden (`garden.py`: looks only, physics unchanged). |
+| `piston_hop.py` | The piston-leg redesign: four straight spring legs fired together, hopping in place. `--k`, `--stroke`, `--offset` (legs off the COM), `--trim`, `--free-legs`, `--live` (`--seed` picks the robot). |
 | `level2_big_hops.py` | Level 2: stiffer latch springs (bigger hops), with and without the control laws. → `results/level2_big_hops.txt` |
 | `level3_bounding.py` | Level 3: bounding vs one hop at a time, with and without the control laws. `--spring`. → `results/level3_bounding*.txt` |
 | `controller_eval.py` | Scores `bunny_controller.py` against the baseline on big single hops and bounding, with the release servos on the PCA9685 and on Pico timers. → `results/controller_eval.txt` |
@@ -86,6 +116,8 @@ robot: its own IMU errors, release-servo speeds, PWM phase and command latencies
 ## Commands
 
 ```sh
+.venv/bin/python sim/piston_hop.py --k 300 --trim                # piston legs: 24 robots x 5 hops
+.venv/bin/mjpython sim/piston_hop.py --live --seed 2              # watch one that falls (seed 0 stays up)
 .venv/bin/python sim/build_model.py                               # rebuild after editing the BOM, masses or config
 .venv/bin/python sim/hop.py                                       # one straight hop + spring/pawl sizing
 .venv/bin/python sim/hop.py 1.0 0.7 -0.02                         # left push, right push, right-leg delay (s)

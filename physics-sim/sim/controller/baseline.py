@@ -35,8 +35,7 @@ RECORD_TOUCHDOWN_G = 3.5
 HOP_MAX = 3.0  # s after firing, give up waiting to be still
 
 # Bounding: relaunch out of each landing
-BOUND_MIN_GROUND = 0.03  # s with both rear feet down before relaunching
-BOUND_WAIT_MAX = 1.0  # s, launch anyway after waiting this long
+BOUND_MIN_GROUND = 0.03  # s of settling before relaunching (landing is already confirmed by the IMU)
 
 
 def wrap(angle):
@@ -85,8 +84,8 @@ class BaselineController:
         est = self.estimator
         if not bounding:
             return est.still_time >= SETTLE_STILL or self.time_in_status > SETTLE_MAX
-        feet_down = all(inputs.foot_switch.values())
-        return (feet_down and self.time_in_status >= BOUND_MIN_GROUND) or self.time_in_status > BOUND_WAIT_MAX
+        # The next bound hop only starts winding after an IMU-detected touchdown (see update), so no foot switches needed
+        return self.time_in_status >= BOUND_MIN_GROUND
 
     def front_leg_goals(self, goals: dict, inputs: Inputs) -> dict:
         return goals
@@ -207,11 +206,12 @@ class BaselineController:
                     self.release_delay[s] = max(0.0, self.fire_at[s] - self.time_in_status)
             legs_done = all(self.fired.values()) and all(self.legs[s].done() for s in self.fired)
             if self.bound and self.bounds_left > 0 and self.time_in_status > HOP_MAX:
-                self.finish_hop()  # never got both rear feet down (on its side?): stop bounding
+                self.finish_hop()  # never detected a landing (on its side?): stop bounding
                 self.bound = None
                 self.set_status("idle")
             elif self.bound and self.bounds_left > 0:
-                if legs_done and all(inputs.foot_switch.values()) and self.time_in_status > 0.1:
+                landed = not math.isnan(self.record.touchdown_time)  # IMU impact spike (or a foot switch, if fitted)
+                if legs_done and landed and self.time_in_status > 0.1:
                     self.finish_hop()
                     self.start_hop()
             elif (legs_done and self.time_in_status > LAND_MIN and est.still_time >= STILL_TIME) \

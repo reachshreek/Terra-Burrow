@@ -11,13 +11,62 @@
 int main() {
     stdio_init_all();
 
+    // ---- Winder + spring test (leg 0): nothing moves until you press "w"; any key while winding = limp ----
+    // Never returns, so the IMU/servo code below doesn't run. Delete this block to get it back.
+    {
+        gpio_init(PICO_DEFAULT_LED_PIN);
+        gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
+        gpio_put(PICO_DEFAULT_LED_PIN, 1);
+
+        const uint W_PIN = 16, SW_PIN = PIN_LATCH_SW[0];  // shortcut: winder signal on GP16 (rear-left foot switch pin), back to PIN_WINDER[0] (GP12) once the IMU moves off GP12/13
+        const uint32_t TIMEOUT_MS = 3000;  // stall guard: gives up (limp) if the latch doesn't close in time
+        int dir = -1;  // starts reversed; r flips it
+        float speed = 0.4f;
+        Winder w(W_PIN, SW_PIN, dir, speed, TIMEOUT_MS);
+        w.init();  // limp
+
+        while (!stdio_usb_connected()) sleep_ms(100);  // interactive: needs the USB log, does nothing on VSYS alone
+        printf("\nwinder test: GP%d, latch switch GP%d\n", W_PIN, SW_PIN);
+        printf("  w = wind   any key while winding = STOP (limp)\n");
+        printf("  r = flip direction   1-9 = speed 0.1-0.9   (only while stopped)\n");
+
+        const char *names[] = {"idle", "WINDING", "paying out", "LATCHED", "FAULT (timeout or latch let go)"};
+        Winder::State last = w.state();
+        bool last_sw = w.latchClosed();
+        uint32_t t = 0;
+        while (true) {
+            w.update();
+            int c = getchar_timeout_us(0);
+
+            if (c != PICO_ERROR_TIMEOUT) {
+                if (w.state() == Winder::State::Winding || w.state() == Winder::State::PayingOut) {
+                    w.release();
+                    printf("STOPPED by key\n");
+                } else if (c == 'w') {
+                    if (w.latchClosed()) printf("latch switch already closed, not winding\n");
+                    else { printf("winding: dir %+d speed %.1f\n", dir, speed); w.wind(); }
+                } else if (c == 'r' || (c >= '1' && c <= '9')) {
+                    if (c == 'r') dir = -dir; else speed = (c - '0') / 10.0f;
+                    w = Winder(W_PIN, SW_PIN, dir, speed, TIMEOUT_MS);
+                    w.init();
+                    printf("dir %+d speed %.1f\n", dir, speed);
+                }
+            }
+
+            if (w.state() != last) { last = w.state(); printf("state: %s\n", names[(int)last]); }
+            if (w.latchClosed() != last_sw) { last_sw = w.latchClosed(); printf("latch switch: %s\n", last_sw ? "CLOSED" : "open"); }
+            if (w.state() == Winder::State::Winding && ++t % 50 == 0) printf("  winding...\n");
+            sleep_ms(5);
+        }
+    }
+
     i2c_init(I2C_PORT, 100 * 1000);
     gpio_set_function(I2C_SDA, GPIO_FUNC_I2C);
     gpio_set_function(I2C_SCL, GPIO_FUNC_I2C);
     gpio_pull_up(I2C_SDA);
     gpio_pull_up(I2C_SCL);
 
-    gpio_init(PICO_DEFAULT_LED_PIN);  // LED on = firmware is running
+    gpio_init(PICO_DEFAULT_LED_PIN);  // LED blinks only while the IMU is answering (see main loop)
     gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
     gpio_put(PICO_DEFAULT_LED_PIN, 1);
 
@@ -36,12 +85,13 @@ int main() {
     //     sleep_ms(500);
     // }
 
-    while (!stdio_usb_connected()) sleep_ms(100);  // so the first lines aren't lost
+    // for (int i = 0; i < 30 && !stdio_usb_connected(); i++) sleep_ms(100);  // wait up to 3 s for the log, then run anyway (no USB = on battery/VSYS)
     printf("IMU init: %s\n", imu_ok ? "ok" : "fail");
-    imu.calibrate();
-    printf("IMU calibration done\n");
+    printf("IMU whoami: 0x%02X\n", imu.whoami());
+    if (imu_ok) imu_ok = imu.calibrate();  // a failed init or calibration = LED stays off for good (no retry)
+    printf("IMU calibration: %s\n", imu_ok ? "ok" : "fail");
 
-    Servo tilt(PIN_WINDER[0]);  // servo on GP16; IMU on GP12/GP13
+    Servo tilt(16);  // servo on GP8 (IMU is on GP12/13 now)
     tilt.init();
 
     AttitudeEstimator att;
@@ -50,9 +100,12 @@ int main() {
     att.init(a0);
 
     auto next = get_absolute_time();
-    uint32_t tick = 0;
+    uint32_t tick = 0, last_good = 0;
     while (true) {
-        if (imu_ok && imu.dataReady()) imu.readRaw();
+        if (imu_ok && imu.dataReady() && imu.readRaw()) last_good = tick;
+
+        bool imu_good = imu_ok && tick - last_good < 20;  // a good read in the last 100 ms
+        gpio_put(PICO_DEFAULT_LED_PIN, imu_good && (tick / 50) % 2);  // 2 Hz blink when good, dark otherwise
 
         for (int i = 0; i < 3; i++) {
             gyro_r[i] = (imu.gyro_raw[i] - imu.gyro_bias[i]) * 0.070f * 0.0174533f;
