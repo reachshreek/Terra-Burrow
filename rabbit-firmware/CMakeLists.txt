@@ -97,3 +97,20 @@ target_include_directories(rabbit-servo-test PRIVATE ${CMAKE_CURRENT_LIST_DIR}/i
 target_link_libraries(rabbit-servo-test pico_stdlib hardware_pwm)
 pico_add_extra_outputs(rabbit-servo-test)
 
+add_executable(rabbit-ear-test src/ear_servo_test.cpp src/drivers/servo.cpp)
+pico_set_program_name(rabbit-ear-test "rabbit-ear-test")
+pico_enable_stdio_uart(rabbit-ear-test 0)
+pico_enable_stdio_usb(rabbit-ear-test 1)
+target_include_directories(rabbit-ear-test PRIVATE ${CMAKE_CURRENT_LIST_DIR}/include)
+target_link_libraries(rabbit-ear-test pico_stdlib hardware_pwm)
+pico_add_extra_outputs(rabbit-ear-test)
+
+add_executable(rabbit-imu-level-test src/imu_level_test.cpp src/drivers/servo.cpp)
+pico_set_binary_type(rabbit-imu-level-test default)
+pico_set_program_name(rabbit-imu-level-test "rabbit-imu-level-test")
+pico_enable_stdio_uart(rabbit-imu-level-test 0)
+pico_enable_stdio_usb(rabbit-imu-level-test 1)
+target_include_directories(rabbit-imu-level-test PRIVATE ${CMAKE_CURRENT_LIST_DIR}/include)
+target_link_libraries(rabbit-imu-level-test pico_stdlib hardware_i2c hardware_pwm)
+pico_add_extra_outputs(rabbit-imu-level-test)
+
